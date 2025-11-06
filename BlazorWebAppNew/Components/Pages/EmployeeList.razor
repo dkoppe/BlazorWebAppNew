@@ -1,0 +1,66 @@
+﻿@using BlazorWebAppNew.Models
+@using BlazorWebAppNew.Repository
+@* @inject IRepository Repository *@
+@rendermode InteractiveServer
+
+<table class="table table-striped">
+	<thead>
+		<tr>
+			<th>Name</th>
+			<th>Hire Date</th>
+			<th>Address</th>
+			<th>Salary</th>
+			<th>Information</th>
+			<th>Status</th>
+			<th>Dependents?</th>
+			<th>Action</th>
+		</tr>
+	</thead>
+	<tbody>
+		@if(IsLoading)
+		{
+			<tr>
+				<td colspan="8" class="text-center">Loading...</td>
+			</tr>
+		}
+		else if(Employees is null || !Employees.Any())
+		{
+			<tr>
+				<td colspan="8" class="text-center">No employees found</td>
+			</tr>
+		}
+		else
+		{
+			@foreach (var employee in Employees)
+			{
+				<tr>
+					<td>@employee.Fullname</td>
+					<td>@employee.HireDate?.ToShortDateString()</td>
+					<td>@employee.Address</td>
+					<td>@employee.Salary?.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</td>
+					<td>@employee.Information</td>
+					<td class="text-center">@employee.Status</td>
+					<td class="text-center">@(employee.HasDependents ?? false ? "Yes" : "No")</td>
+					<td>
+						<a class="btn btn-outline-primary btn-sm" href="/employee/addedit/@employee.Id"><i class="fa-solid fa-pen"></i></a>
+						<a class="btn btn-outline-primary btn-sm" href="/employee/display/@employee.Id"><i class="fa-solid fa-file"></i></a>
+					</td>
+				</tr>
+			}
+		}
+	</tbody>
+</table>
+
+@code {
+	[Inject]
+	public IRepository Repository { get; set; } = default!;
+	private List<Employee> Employees = new();
+	private bool IsLoading = true;
+
+	protected override async Task OnInitializedAsync()
+	{
+		Employees = (await Repository.GetAllAsync<Employee>()).ToList();
+		IsLoading = false;
+	}
+
+}

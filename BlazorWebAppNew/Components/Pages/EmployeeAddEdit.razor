@@ -1,0 +1,195 @@
+﻿@page "/employee/addedit/{id?}"
+@using BlazorWebAppNew.Models
+@using BlazorWebAppNew.Repository
+@rendermode InteractiveServer
+
+<h3>@(id is not null ? "Edit" : "Add") Employee</h3>
+
+@if(!string.IsNullOrEmpty(successMessage))
+{
+	<div class="alert alert-success" role="alert">
+		@successMessage
+	</div>
+}
+else if(!string.IsNullOrEmpty(errorMessage))
+{
+	<div class="alert alert-danger" role="alert">
+		@errorMessage
+	</div>
+}
+
+
+@if(employee != null)
+{
+	<EditForm Model="employee" OnValidSubmit="HandleValidSubmit">
+		<DataAnnotationsValidator/>
+		<div class="mb-3 d-flex align-items-center">
+			<label class="me-2" style="min-width: 100px;">Full Name:</label>
+			<div class="flex-fill">
+				<InputText class="form-control" @bind-Value="employee.Fullname" maxlength="50" placeholder="Employee full name" />
+				<ValidationMessage For="@(() => employee.Fullname)" />
+			</div>
+		</div>
+		<div class="mb-3 d-flex align-items-center">
+			<label class="me-2" style="min-width: 100px;">Hire Date:</label>
+			<div class="flex-fill">
+				<InputDate class="form-control" @bind-Value="employee.HireDate" />
+				<ValidationMessage For="@(() => employee.HireDate)" />
+					@if(HasHireDateError)
+				{
+					<div class="text-danger">Hire Date cannot be over 90 days.</div>
+				}
+			</div>
+		</div>
+		<div class="mb-3 d-flex align-items-center">
+			<label class="me-2" style="min-width: 100px;">Address:</label>
+			<div class="flex-fill">
+				<InputText class="form-control" @bind-Value="employee.Address" maxlength="100" placeholder="Employee address" />
+				<ValidationMessage For="@(() => employee.Address)" />
+			</div>
+		</div>
+		<div class="mb-3 d-flex align-items-center">
+			<label class="me-2" style="min-width: 100px;">Salary:</label>
+			<div class="flex-fill">
+				<InputNumber class="form-control" @bind-Value="employee.Salary" placeholder="Employee salary" />
+				<ValidationMessage For="@(() => employee.Salary)" />
+			</div>
+		</div>
+		<div class="mb-3 d-flex align-items-center">
+			<label class="me-2" style="min-width: 100px;">Information:</label>
+			<div class="flex-fill">
+				<InputText class="form-control" @bind-Value="employee.Information" maxlength="100" placeholder="Employee information" />
+				<ValidationMessage For="@(() => employee.Information)" />
+			</div>
+		</div>
+		<div class="mb-3 d-flex align-items-center">
+			<label class="me-2" style="min-width: 100px;">Status:</label>
+			<div class="flex-fill">
+				<InputSelect class="form-control" @bind-Value="employee.Status">
+					<option value="">Select status</option>
+					<option value="FullTime">FullTime</option>
+					<option value="PartTime">PartTime</option>
+				</InputSelect>
+				<ValidationMessage For="@(() => employee.Status)" />
+			</div>
+		</div>
+		<div class="mb-3 d-flex align-items-center">
+			<label class="me-2" style="min-width: 100px;">Dependents?:</label>
+			<div class="flex-fill">
+				<InputCheckbox class="form-check-input" @bind-Value="HasDependents" />
+			</div>
+		</div>
+		<div class="mt-3 pt-3 border-top">
+			<div class="float-start">
+				<a class="btn btn-secondary ms-2" href="/">Back</a> 
+			</div>
+			<div class="float-end">
+				@if(id is not null)
+				{
+					<a class="btn btn-outline-secondary ms-2" @onclick="ResetFromDatabase">Reset</a>
+				}
+				<a class="btn btn-outline-secondary ms-2" @onclick="clearForm">Clear</a>
+				<button class="btn btn-primary">Save</button>
+			</div>
+		</div>
+	</EditForm>
+}
+else
+{
+	<p><em>Loading...</em></p>
+}
+
+@code {
+	[Parameter]
+	public string? id { get; set; }
+
+	[Inject]
+	public IRepository Repository { get; set; } = default!;
+
+	[Inject]
+	public NavigationManager navigation { get; set; } = default!;
+
+	string successMessage = string.Empty;
+	string errorMessage = string.Empty;
+	Employee? employee = new();
+	private string HireDateCssClass = "form-control";
+	bool HasHireDateError = false;
+
+	public bool HasDependents { get => employee?.HasDependents ?? false; 
+		set
+		{
+			if(employee is not null)
+			{
+				employee.HasDependents = value;
+			}
+		}
+	}
+
+	protected override async Task OnInitializedAsync()
+	{
+		if(id is not null)
+		{
+			employee = await Repository.GetByIdAsync<Employee>(int.Parse(id));
+		}
+		else
+		{
+			employee = new Employee();
+		}
+	}
+
+	private async Task HandleValidSubmit()
+	{
+		if(employee is not null)
+		{
+			try
+			{
+				HireDateCssClass = "form-control";
+				HasHireDateError = false;
+
+				if(employee.HireDate > DateTime.Now.AddDays(90) || employee.HireDate < DateTime.Now.AddDays(-90))
+				{
+					HasHireDateError = true;
+					HireDateCssClass = (HasHireDateError ? "form-control is-invalid" : "form-control");
+					return;
+				}
+
+				if (id is not null)
+				{
+					await Repository.UpdateAsync<Employee>(employee);
+					successMessage = "Employee updated successfully.";
+				}
+				else
+				{
+					await Repository.AddAsync<Employee>(employee);
+					successMessage = "Employee added successfully.";
+				}
+			}
+			catch (Exception ex)
+			{
+				errorMessage = "Error: " + ex.Message; 
+			}
+
+			StateHasChanged();
+		}
+	}
+
+	private void clearForm()
+	{
+		employee = new Employee();
+		successMessage = string.Empty;
+		errorMessage = string.Empty;
+		HireDateCssClass = "form-control";
+		HasHireDateError = false;
+	}
+
+	private async Task ResetFromDatabase()
+	{
+		if(id is not null)
+		{
+			navigation.NavigateTo(navigation.Uri, forceLoad: true);
+			successMessage = string.Empty;
+			errorMessage = string.Empty;
+		}
+	}
+}
+
